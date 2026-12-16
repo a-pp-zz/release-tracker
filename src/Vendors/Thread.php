@@ -1,22 +1,19 @@
 <?php
 namespace AppZz\Http\RT\Vendors;
 use AppZz\Http\RT\Tracker;
-use AppZz\Http\TransmissionRPC;
-use AppZz\Http\TransmissionRPC\Exception;
 use AppZz\Helpers\Arr;
-use AppZz\Helpers\HtmlDomParser;
-use AppZz\Http\CurlClient;
+use DiDom\Document;
 
-class Theme extends Tracker {
+class Thread extends Tracker {
 
-	public function __construct ()
+	public function __construct ($config)
 	{
-		parent::__construct ();
+		parent::__construct ($config);
 	}
 
     public function sync ()
     {
-        $themes = $this->_db->from('theme')
+        $themes = $this->_db->from('thread')
             ->where('status', 1)
             ->fetchAll();
 
@@ -47,7 +44,7 @@ class Theme extends Tracker {
 			return FALSE;
 		}
 
-		return $this->_db->update('theme')
+		return $this->_db->update('thread')
 					->set($data)
 					->where('id', $id)
 					->limit(1)
@@ -58,14 +55,14 @@ class Theme extends Tracker {
     {
         $ret = new \stdClass;
         $status = NULL;
-        $response = $this->_request (['url'=>$url, 'proxy'=>TRUE, 'json'=>FALSE], $status);
+        $response = $this->_request ($url, [], $status);
 
         if ($status === 200) {
             $html = HtmlDomParser::str_get_html ($response);
             $title = $html->find('title', 0);
 
             if ($title) {
-                $ret->title = $title->plaintext;
+                $ret->title = $title[0]->text();
                 $encoding = mb_detect_encoding ($ret->title, ['utf-8', 'cp1251']);
                 $ret->title = mb_convert_encoding ($ret->title, 'utf-8', $encoding);
             }
@@ -73,8 +70,9 @@ class Theme extends Tracker {
             $urls = $html->find('a');
 
             foreach ($urls as $u) {
-                if ( !empty ($u->href) AND preg_match('#magnet\:#', $u->href)) {
-                    $ret->url = $u->href;
+                $href = $u->getAttribute('href');
+                if ( ! empty ($href) AND preg_match('#magnet\:#', $href)) {
+                    $ret->url = $href;
 
                     if (preg_match('#.*btih\:(\w{40}).*#iu', $ret->url, $pr)) {
                         $ret->hash = strtolower($pr[1]);

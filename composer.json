@@ -21,7 +21,6 @@
         "appzz/arr": "1.*",
         "appzz/curl-client": "3.*",
         "appzz/transmission-rpc": "2.*",
-        "phpmailer/phpmailer": "dev-master",
         "imangazaliev/didom": "2.*",
         "appzz/telegram-message": "^1.0",
         "envms/fluentpdo": "v2.*",

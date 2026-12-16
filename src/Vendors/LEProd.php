@@ -1,17 +1,15 @@
 <?php
 namespace AppZz\Http\RT\Vendors;
 use AppZz\Http\RT\Tracker;
-use AppZz\Http\TransmissionRPC;
-use AppZz\Http\TransmissionRPC\Exception;
 use AppZz\Helpers\Arr;
-use AppZz\Helpers\HtmlDomParser;
+use DiDom\Document;
 use AppZz\Http\CurlClient;
 
 class LEProd extends Tracker {
 
-	public function __construct ()
+	public function __construct ($config)
 	{
-		parent::__construct ();
+		parent::__construct ($config);
 	}
 
     public function sync ()
@@ -22,9 +20,6 @@ class LEProd extends Tracker {
 
         foreach ($themes as $theme) {
             $data = $this->_get_content($theme['url']);
-
-            print_r ($data);
-            exit;
 
             if ( ! empty ($data->url)) {
                 if (strcmp($theme['hash'], $data->hash) !== 0) {
@@ -59,32 +54,22 @@ class LEProd extends Tracker {
     private function _get_content ($url)
     {
         $ret = new \stdClass;
-        $status = NULL;
-        //$response = $this->_request (['url'=>$url, 'proxy'=>FALSE, 'json'=>FALSE], $status);
-        //file_put_contents ('/var/lib/sys-tools/release-tracker/response.html', $response);
-        $response = file_get_contents ('/var/lib/sys-tools/release-tracker/response.html');
-        $status = 200;
+        $response = $this->_request ($url, [], $status);
 
         if ($status === 200) {
-            $html = HtmlDomParser::str_get_html ($response);
-            $title = $html->find('title', 0);
+            $html = new Document ($response);
+            $title = $html->find('h1');
 
             if ($title) {
-                $ret->title = $title->plaintext;
+                $ret->title = $title[0]->text();
             }
 
-            print_r ($title);
-            exit;                        
-
-            $url = $html->find('.button-2 a', 0);
-
-            print_r ($url);
-            print_r ($title);
-            exit;
+            $urls = $html->find('.buttons .button-2 a');
 
             foreach ($urls as $u) {
-                if ( !empty ($u->href) AND preg_match('#magnet\:#', $u->href)) {
-                    $ret->url = $u->href;
+                $href = $u->getAttribute('href');
+                if ( ! empty ($href) AND preg_match('#magnet\:#', $href)) {
+                    $ret->url = $href;
 
                     if (preg_match('#.*btih\:(\w{40}).*#iu', $ret->url, $pr)) {
                         $ret->hash = strtolower($pr[1]);
