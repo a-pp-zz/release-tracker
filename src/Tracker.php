@@ -3,6 +3,7 @@ namespace AppZz\Http\RT;
 use AppZz\Helpers\Arr;
 use AppZz\Http\CurlClient;
 use AppZz\Http\TransmissionRPC;
+use AppZz\Http\TelegramMessage;
 use Envms\FluentPDO\Query AS FPDO;
 use DateTimeZone;
 
@@ -35,6 +36,24 @@ class Tracker {
 	{
 		return new Vendors\Thread ($config);
 	}
+
+    public function send_tg_message ($title, $message) : void
+    {
+        $tg = TelegramMessage::factory ();
+        $tg->token(Arr::get($this->_telegram, 'token'));
+        $tg->chat_id(Arr::get($this->_telegram, 'chat_id'));
+        $tg->markdown();
+
+        if ( ! empty ($this->_proxy)) {
+            $tg->proxy($this->_proxy);
+        }
+
+        $tg->theme_id(Arr::get($this->_telegram, 'theme'));
+        $tg->text($message);
+        $tg->title($title);
+        $tg->silent(true);
+        $tg->send();
+    }
 
     protected function _load_config ($config = []) : void
     {
@@ -73,24 +92,6 @@ class Tracker {
             }
 
         }
-    }
-
-    private function _send_tg_message ($title, $message) : void
-    {
-        $tg = TelegramMessage::factory ();
-        $tg->token(Arr::get($this->_telegram, 'token'));
-        $tg->chat_id(Arr::get($this->_telegram, 'chat_id'));
-        $tg->markdown();
-
-        if ( ! empty ($this->_proxy)) {
-            $tg->proxy($this->_proxy);
-        }
-
-        $tg->theme_id(Arr::get($this->_telegram, 'theme'));
-        $tg->text($message);
-        $tg->title($title);
-        $tg->silent(true);
-        $tg->send();
     }
 
     protected function _connect (string $dsn, string $username, string $password) : \Envms\FluentPDO\Query
@@ -172,6 +173,6 @@ class Tracker {
         $location = $this->_location . trim (DIRECTORY_SEPARATOR . $name);
         $tr = new TransmissionRPC (Arr::get($this->_transmission, 'host'));
         $tr->auth(Arr::get($this->_transmission, 'username'), Arr::get($this->_transmission, 'password'));
-        $tr->add_file ($url, $location);
+        return $tr->add_file ($url, $location);
     }
 }

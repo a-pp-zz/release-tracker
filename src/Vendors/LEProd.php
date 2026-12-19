@@ -22,17 +22,23 @@ class LEProd extends Tracker {
             $data = $this->_get_content($theme['url']);
 
             if ( ! empty ($data->url)) {
-                if (strcmp($theme['hash'], $data->hash) !== 0) {
+                if (strcmp($theme['hash'], $data->hash) !== 0 or $theme['tr_status'] === 0) {
+
+                    $tr_status = (int)$this->_add_torrent($data->url, $data->name);
 
                     $update = [
                         'magnet'      => $data->url,
                         'title'       => $data->title,
                         'last_update' => date ('Y-m-d H:i:s'),
-                        'hash'        => $data->hash
+                        'hash'        => $data->hash,
+                        'tr_status'   => $tr_status
                     ];
 
+                    if (empty ($theme['name'])) {
+                        $update['name'] = $data->name;
+                    }
+
                     $this->_update ($theme['id'], $update);
-                    $this->_add_torrent($data->url, $theme['name']);
                 }
             }
         }
@@ -62,6 +68,12 @@ class LEProd extends Tracker {
 
             if ($title) {
                 $ret->title = $title[0]->text();
+                $tit_parts = explode ('/', $ret->title);
+                if (preg_match ('#(.*)\s\[.*#', array_pop($tit_parts), $pr)) {
+                    $ret->name = trim ($pr[1]);
+                } else {
+                    $ret->name = preg_replace ('#[^\w\s\-\,\!\.]+#iu', '', $ret->title);
+                }
             }
 
             $urls = $html->find('.buttons .button-2 a');
