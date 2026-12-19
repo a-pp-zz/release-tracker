@@ -45,7 +45,7 @@ class LEProd extends Tracker {
         }
     }
 
-    public function toggle ($id = 0)
+    public function toggle ($id)
     {
         $results = $this->_db->from('leprod')
             ->where('tr_updated', 0)
