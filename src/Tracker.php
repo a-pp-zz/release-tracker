@@ -12,7 +12,7 @@ class Tracker {
 	protected $_db;
     protected $_proxy;
     protected $_telegram;
-    protected $_location;
+    protected $_locations;
     protected $_transmission;
 
 	public function __construct ($config = [])
@@ -63,11 +63,12 @@ class Tracker {
                 switch ($group):
 
                     case 'locations':
-                        $this->_location = Arr::get ($value, 'tv');
+                        $this->_locations = $value;
                     break;
 
                     case 'transmission':
-                        $this->_transmission = $value;
+                        $this->_transmission = new TransmissionRPC (Arr::get($value, 'host'));
+                        $this->_transmission->auth(Arr::get($value, 'username'), Arr::get($value, 'password'));
                     break;
 
                     case 'database':
@@ -86,7 +87,7 @@ class Tracker {
                 endswitch;
             }
 
-            if (empty ($this->_location)
+            if (empty ($this->_locations)
                 or ! ($this->_db instanceof \Envms\FluentPDO\Query)) {
                 throw new Exception ('Config no loaded');
             }
@@ -170,9 +171,43 @@ class Tracker {
 
     protected function _add_torrent ($url, $name)
     {
-        $location = $this->_location . trim (DIRECTORY_SEPARATOR . $name);
-        $tr = new TransmissionRPC (Arr::get($this->_transmission, 'host'));
-        $tr->auth(Arr::get($this->_transmission, 'username'), Arr::get($this->_transmission, 'password'));
-        return $tr->add_file ($url, $location);
+        $location = Arr::get($this->_locations, 'tv') . trim (DIRECTORY_SEPARATOR . $name);
+        return $this->_transmission->add_file ($url, $location);
+    }
+
+    protected function _toggle_torrent ($id, $episode = '')
+    {
+        if ( ! preg_match ('#^\d+\-\d+$#iu', $episode)) {
+            return false;
+        }
+
+        $ep = explode ('-', $episode);
+        $regexp_range = trim (shell_exec(sprintf ('%s range %d %d', Arr::get($this->_locations, 'rgxg_path'), $ep[0], $ep[1])));
+
+        $list = $this->_transmission->get([$id], ['files']);
+
+        if ( ! empty ($list)) {
+            $unwanted = [];
+            $wanted = [];
+
+            $list = array_shift ($list);
+
+            if ( ! empty ($list['files'])) {
+
+                $pat = '#\.S\d{1,2}E0?('.$regexp_range.')\.#iu';
+
+                foreach ($list['files'] as $file_id => $file) {
+                    if ( ! preg_match($pat, Arr::get($file, 'name', ''))) {
+                        $unwanted[] = $file_id;
+                    } else {
+                        $wanted[] = $file_id;
+                    }
+                }
+
+                return $this->_transmission->set(['ids'=>[$id], 'files_wanted'=>$wanted, 'files_unwanted'=>$unwanted]);
+            }
+        }
+
+        return false;
     }
 }
