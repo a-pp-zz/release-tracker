@@ -22,16 +22,16 @@ class LEProd extends Tracker {
             $data = $this->_get_content($theme['url']);
 
             if ( ! empty ($data->url)) {
-                if (strcmp($theme['hash'], $data->hash) !== 0 or $theme['tr_status'] === 0) {
+                if (strcmp($theme['hash'], $data->hash) !== 0 or $theme['tr_id'] === 0) {
 
-                    $tr_status = (int)$this->_add_torrent($data->url, $data->name);
+                    $tor_data = (array)$this->_add_torrent($data->url, $data->name);
 
                     $update = [
                         'magnet'      => $data->url,
                         'title'       => $data->title,
                         'last_update' => date ('Y-m-d H:i:s'),
                         'hash'        => $data->hash,
-                        'tr_status'   => $tr_status
+                        'tr_id'       => (int)Arr::get($tor_data, 'id', 0)
                     ];
 
                     if (empty ($theme['name'])) {
@@ -39,6 +39,30 @@ class LEProd extends Tracker {
                     }
 
                     $this->_update ($theme['id'], $update);
+                    $this->toggle($theme['id']);
+                }
+            }
+        }
+    }
+
+    public function toggle ($id)
+    {
+        $results = $this->_db->from('leprod')
+            ->where('tr_updated', 0)
+            ->where('episode IS NOT ?', NULL);
+
+        if ( ! empty ($id)) {
+            $results->where('id', $id);
+        }
+
+        $results = $results->where('tr_id > ?', 0)
+            ->fetchAll('id', 'tr_id, episode');
+
+        if ( ! empty ($results)) {
+            foreach ($results as $r) {
+                $updated = $this->_toggle_torrent ($r['tr_id'], (string)$r['episode']);
+                if ($updated) {
+                    $this->_update ($r['id'], ['tr_updated'=>1]);
                 }
             }
         }
